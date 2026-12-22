@@ -1,8 +1,9 @@
-# luci-app-linequality
+# luci-app-missingtools
 
-WAN line-quality monitor for OpenWrt and TurrisOS, with a LuCI dashboard.
+The tools LuCI is missing, for OpenWrt and TurrisOS, with a LuCI dashboard: the
+quality of the WAN line and the occupancy of the Wi-Fi channels.
 
-It answers the questions you ask when the internet "feels slow": how much
+On the WAN side it answers the questions you ask when the internet "feels slow": how much
 traffic went through, how fast it was, whether packets are being lost, how
 often the line dropped and for how long.
 
@@ -38,6 +39,22 @@ often the line dropped and for how long.
 - **History**: minute resolution for 48 h, hourly for 90 days, daily for 3 years
   (all configurable).
 
+### Wi-Fi channels
+
+- **Occupancy** of each channel in use (2.4, 5, 6 GHz): busy, transmitted and
+  received share of time, updated every minute, with history. The counters cover
+  only the primary 20 MHz channel, and "received" includes the frames of your own
+  clients. Some drivers (seen on 2.4 GHz) do not count: the band then shows no
+  occupancy instead of 0 %.
+- **Scan of the neighbours**, only when you press the button: a diagram of which
+  networks overlap which channels, their signal and utilisation, and a
+  suggestion of a better channel when one is at least 6 dB quieter. The channel
+  is never changed for you. A scan can pause Wi-Fi on that band for a few
+  seconds, and on a DFS channel clients may briefly disconnect.
+- Neighbour network names stay in RAM: they are never written to flash or logs.
+- A hung Wi-Fi driver does not affect the WAN monitoring: `iw` runs in the
+  background with a timeout, and is asked again only after a growing pause.
+
 Everything runs on the router. There is no cloud service and the page does not
 load external scripts.
 
@@ -45,41 +62,54 @@ load external scripts.
 
 - OpenWrt 24.10 or newer, or TurrisOS 9.
 - `ucode` with the `fs`, `ubus`, `uloop` and `uci` modules, and `fping`. They are
-  pulled in as package dependencies.
+  pulled in as package dependencies (with `ucode-mod-math`).
+- Wi-Fi analysis needs `iw`, present on routers with Wi-Fi.
 - Optional: `librespeed-cli` for speed tests, `curl` for notifications.
 
 ## Install
 
-Packages are attached to each [release](https://github.com/gabrielepmattia/luci-app-linequality/releases):
+Packages are attached to each [release](https://github.com/gabrielepmattia/luci-app-missingtools/releases):
 `.ipk` for OpenWrt 24.10 and TurrisOS, `.apk` for OpenWrt 25.12 and newer.
 Both packages are architecture-independent.
 
 ```sh
 # OpenWrt 24.10 / TurrisOS
 opkg update
-opkg install ./linequality_*.ipk ./luci-app-linequality_*.ipk
+opkg install ./missingtools_*.ipk ./luci-app-missingtools_*.ipk
 # OpenWrt 25.12+
-apk add --allow-untrusted ./linequality-*.apk ./luci-app-linequality-*.apk
+apk add --allow-untrusted ./missingtools-*.apk ./luci-app-missingtools-*.apk
 ```
 
-Then open **Status → Line quality** in LuCI.
+Then open **Status → Missing Tools** in LuCI.
+
+### Upgrading from linequality
+
+The project was called `linequality` up to 0.2.3. On the first install of
+`missingtools` (package or `install.sh`) the settings of `/etc/config/linequality`
+are moved to `/etc/config/missingtools` and the history is copied from
+`/etc/linequality` to `/etc/missingtools`. The old data directory is left in
+place, and the old config is kept as `/etc/missingtools/linequality.config.bak`.
+A `missingtools` config that you have already changed is not overwritten. With
+packages, remove the old ones first (`opkg remove luci-app-linequality
+linequality`, or `apk del`): keep a copy of `/etc/config/linequality` and put it
+back before installing `missingtools` if the removal deleted it.
 
 ### Build from source
 
 Add this repository as a feed in an OpenWrt SDK or buildroot:
 
 ```
-src-git linequality https://github.com/gabrielepmattia/luci-app-linequality.git
+src-git missingtools https://github.com/gabrielepmattia/luci-app-missingtools.git
 ```
 
 ```sh
-./scripts/feeds update linequality && ./scripts/feeds install -a -p linequality
-make package/linequality/compile package/luci-app-linequality/compile
+./scripts/feeds update missingtools && ./scripts/feeds install -a -p missingtools
+make package/missingtools/compile package/luci-app-missingtools/compile
 ```
 
 ## Configuration
 
-Use the **Settings** tab, or `/etc/config/linequality`:
+Use the **Settings** tab, or `/etc/config/missingtools`:
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -87,7 +117,7 @@ Use the **Settings** tab, or `/etc/config/linequality`:
 | `interface` | `wan` | Logical interface to monitor |
 | `target` | `gateway`, `1.1.1.1`, `8.8.8.8` | IP addresses to probe; `gateway` resolves to the provider-side address |
 | `down_after` | `3` | Seconds with every probe lost before an outage is recorded |
-| `data_dir` | `/etc/linequality` | Where history is stored (kept across sysupgrade) |
+| `data_dir` | `/etc/missingtools` | Where history is stored (kept across sysupgrade) |
 | `hourly_retention_days` | `90` | How long hourly rows are kept |
 | `daily_retention_days` | `1095` | How long daily rows are kept |
 | `speedtest_schedule` | *(empty)* | Space-separated local times, e.g. `04:30` |
@@ -109,6 +139,7 @@ Use the **Settings** tab, or `/etc/config/linequality`:
 | `notify_loss` | `0` | Also notify packet-loss events |
 | `notify_speed_pct` | `0` | Notify speed tests below this % of the plan (0: off) |
 | `notify_gap` | `1` | Notify when the router or the service was down |
+| `wifi_enabled` | `1` | Wi-Fi channel occupancy and manual scans |
 
 An outage is recorded when every target other than the gateway stops
 answering. The outage record also notes whether the gateway was still
@@ -127,18 +158,21 @@ if your plan has a data cap.
 
 Samples are kept in RAM. On flash, the collector only appends one line per
 finished hour, per finished day, per event and per speed test. The 48-hour
-minute history is written once, on a clean shutdown or service restart. If power
+minute history is written once, on a clean shutdown or service restart. The
+Wi-Fi history adds one line per hour. If power
 is cut, at most the current hour is lost, and the gap appears in the outage log.
 
 ## ubus API
 
-The collector publishes the `linequality` object (`status`, `series`, `events`,
-`speedtests`, `speedtest_run`, `report`, `notify_test`). For example:
+The collector publishes the `missingtools` object (`status`, `series`, `events`,
+`speedtests`, `speedtest_run`, `report`, `notify_test`, `wifi_status`,
+`wifi_series`, `wifi_scan`, `wifi_scan_result`). For example:
 
 ```sh
-ubus call linequality status
-ubus call linequality series '{"range":"24h"}'
-ubus call linequality report '{"months":3}'
+ubus call missingtools status
+ubus call missingtools series '{"range":"24h"}'
+ubus call missingtools report '{"months":3}'
+ubus call missingtools wifi_scan '{"band":"5"}'
 ```
 
 The response formats are documented in [DESIGN.md](DESIGN.md).
@@ -147,19 +181,19 @@ The response formats are documented in [DESIGN.md](DESIGN.md).
 
 ```sh
 # copy this checkout to a router over ssh, without building packages
-# (the host defaults to $LINEQUALITY_HOST, then root@192.168.1.1)
+# (the host defaults to $MISSINGTOOLS_HOST, then root@192.168.1.1)
 ./install.sh root@192.168.1.1
 ./install.sh root@192.168.1.1 --uninstall
 
 # pure-function self test, runs anywhere ucode is installed
-ucode linequality/files/linequalityd.uc --selftest
+ucode missingtools/files/missingtoolsd.uc --selftest
 ```
 
 The collector also takes `--data-dir`, `--ubus-name`, `--target`,
 `--speedtest-cmd` and `--notify-cmd`. With them you can run a second, throw-away
 instance next to the real one.
 
-Translations live in `luci-app-linequality/po/`. Italian is included.
+Translations live in `luci-app-missingtools/po/`. Italian is included.
 `install.sh` compiles them with LuCI's `po2lmo` when it is installed, otherwise
 with `scripts/po2lmo.py`, a Python port that writes identical files.
 

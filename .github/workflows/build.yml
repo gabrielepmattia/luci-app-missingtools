@@ -29,13 +29,13 @@ jobs:
         uses: openwrt/gh-action-sdk@v11
         env:
           ARCH: x86-64-openwrt-${{ matrix.release }}
-          FEEDNAME: linequality
-          PACKAGES: linequality luci-app-linequality
+          FEEDNAME: missingtools
+          PACKAGES: missingtools luci-app-missingtools
 
       - name: Collect packages
         run: |
           mkdir -p dist
-          find bin/packages -path '*/linequality/*' \( -name '*.ipk' -o -name '*.apk' \) -exec cp {} dist/ \;
+          find bin/packages -path '*/missingtools/*' \( -name '*.ipk' -o -name '*.apk' \) -exec cp {} dist/ \;
           ls -la dist
           test -n "$(ls dist)"
 

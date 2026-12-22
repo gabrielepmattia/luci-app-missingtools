@@ -1,0 +1,45 @@
+{
+	"admin/status/missingtools": {
+		"title": "Missing Tools",
+		"order": 60,
+		"action": {
+			"type": "firstchild"
+		},
+		"depends": {
+			"acl": [ "luci-app-missingtools" ],
+			"uci": { "missingtools": true }
+		}
+	},
+	"admin/status/missingtools/overview": {
+		"title": "Line quality",
+		"order": 1,
+		"action": {
+			"type": "view",
+			"path": "missingtools/overview"
+		}
+	},
+	"admin/status/missingtools/wifi": {
+		"title": "Wi-Fi channels",
+		"order": 2,
+		"action": {
+			"type": "view",
+			"path": "missingtools/wifi"
+		}
+	},
+	"admin/status/missingtools/report": {
+		"title": "Report",
+		"order": 3,
+		"action": {
+			"type": "view",
+			"path": "missingtools/report"
+		}
+	},
+	"admin/status/missingtools/settings": {
+		"title": "Settings",
+		"order": 4,
+		"action": {
+			"type": "view",
+			"path": "missingtools/settings"
+		}
+	}
+}

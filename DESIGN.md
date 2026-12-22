@@ -1,6 +1,7 @@
-# luci-app-linequality — design
+# luci-app-missingtools — design
 
-A WAN line-quality monitor for OpenWrt (24.10+) and TurrisOS 9: traffic totals,
+A network quality monitor for OpenWrt (24.10+) and TurrisOS 9 (WAN line, and since 0.3.0
+the Wi-Fi channels, see the end): traffic totals,
 average/peak throughput, packet loss, latency and jitter, a log of outages with
 their duration, uptime %, and optional speed tests (manual or scheduled).
 Everything runs on the router, with no cloud and no external chart libraries.
@@ -9,25 +10,25 @@ The repository is a small package feed with two packages:
 
 | Package | Contents |
 |---|---|
-| `linequality` | collector daemon (ucode), procd init script, UCI config, ubus API |
-| `luci-app-linequality` | LuCI JS views (overview + settings), menu, rpcd ACL, translations |
+| `missingtools` | collector daemon (ucode), procd init script, UCI config, ubus API |
+| `luci-app-missingtools` | LuCI JS views (overview + settings), menu, rpcd ACL, translations |
 
 ```
-linequality/
+missingtools/
   Makefile
   files/
-    linequality.config        -> /etc/config/linequality
-    linequality.init          -> /etc/init.d/linequality
-    linequality.keep          -> /lib/upgrade/keep.d/linequality
-    linequalityd.uc           -> /usr/share/linequality/linequalityd.uc
-luci-app-linequality/
+    missingtools.config        -> /etc/config/missingtools
+    missingtools.init          -> /etc/init.d/missingtools
+    missingtools.keep          -> /lib/upgrade/keep.d/missingtools
+    missingtoolsd.uc           -> /usr/share/missingtools/missingtoolsd.uc
+luci-app-missingtools/
   Makefile                    (include $(TOPDIR)/feeds/luci/luci.mk)
-  htdocs/luci-static/resources/view/linequality/overview.js
-  htdocs/luci-static/resources/view/linequality/settings.js
-  root/usr/share/luci/menu.d/luci-app-linequality.json
-  root/usr/share/rpcd/acl.d/luci-app-linequality.json
-  po/templates/linequality.pot
-  po/it/linequality.po
+  htdocs/luci-static/resources/view/missingtools/overview.js
+  htdocs/luci-static/resources/view/missingtools/settings.js
+  root/usr/share/luci/menu.d/luci-app-missingtools.json
+  root/usr/share/rpcd/acl.d/luci-app-missingtools.json
+  po/templates/missingtools.pot
+  po/it/missingtools.po
 install.sh                    copy this checkout to a router over ssh, without packaging
 scripts/po2lmo.py             .po -> .lmo (Python port of LuCI's po2lmo)
 .github/workflows/build.yml   build ipk/apk with openwrt/gh-action-sdk
@@ -51,24 +52,24 @@ scripts/po2lmo.py             .po -> .lmo (Python port of LuCI's po2lmo)
 - librespeed-cli 1.0.13: `--json --duration N --concurrent N [--server ID]`;
   speeds in Mbit/s. The JSON may be an array of one object; accept both forms.
 
-## Daemon: `linequalityd.uc`
+## Daemon: `missingtoolsd.uc`
 
-Run by procd as `/usr/bin/ucode /usr/share/linequality/linequalityd.uc`.
+Run by procd as `/usr/bin/ucode /usr/share/missingtools/missingtoolsd.uc`.
 Dev flags (parsed from `ARGV`): `--data-dir DIR`, `--ubus-name NAME`
-(default `linequality`), `--speedtest-cmd PATH` (fake speed test for testing),
+(default `missingtools`), `--speedtest-cmd PATH` (fake speed test for testing),
 `--debug`. The flags override UCI.
 
-### UCI (`/etc/config/linequality`)
+### UCI (`/etc/config/missingtools`)
 
 ```
-config linequality 'main'
+config missingtools 'main'
 	option enabled '1'
 	option interface 'wan'
 	list target 'gateway'
 	list target '1.1.1.1'
 	list target '8.8.8.8'
 	option down_after '3'
-	option data_dir '/etc/linequality'
+	option data_dir '/etc/missingtools'
 	option hourly_retention_days '90'
 	option daily_retention_days '1095'
 	option speedtest_schedule ''
@@ -184,7 +185,7 @@ covering the gap, with `detail.clean` = whether `state.json` was written on a cl
 - Schedule: once a minute, compare local `HH:MM` with `speedtest_schedule`, and do not run
   twice in the same slot (`last_speedtest_slot`).
 
-### ubus API (object `linequality`)
+### ubus API (object `missingtools`)
 
 All times are epoch seconds and all rates bit/s; volumes are bytes.
 
@@ -218,15 +219,17 @@ partial hour/day is included, built from the minutes.
 ### procd init
 
 `START=95 STOP=10 USE_PROCD=1`. Skip if `enabled=0`. `respawn 3600 5 5`,
-`stdout 1 stderr 1`, `procd_add_reload_trigger linequality`. A reload restarts the service,
+`stdout 1 stderr 1`, `procd_add_reload_trigger missingtools`. A reload restarts the service,
 which is fine because state is saved on SIGTERM.
 
 ## LuCI app
 
-Menu: **Status → Line quality** (`admin/status/linequality`), with the tabs **Overview**
-(`linequality/overview`) and **Settings** (`linequality/settings`). The ACL gives read access
-to `status series events speedtests` and uci `linequality`, and write access to
-`speedtest_run` and uci `linequality`.
+Menu: **Status → Missing Tools** (`admin/status/missingtools`), with the tabs
+**Line quality** (`missingtools/overview`, called "Overview" below), **Wi-Fi channels**
+(`missingtools/wifi`), **Report** (`missingtools/report`) and **Settings**
+(`missingtools/settings`). The ACL gives read access to `status series events speedtests report
+wifi_status wifi_series wifi_scan_result` and uci `missingtools`, and write access to
+`speedtest_run notify_test wifi_scan` and uci `missingtools`.
 
 Overview (polls `status` every 5 s and `series` every 60 s and on range change):
 - Cards:
@@ -249,10 +252,10 @@ Charts are hand-written inline SVG (no external libraries). They are responsive 
 width 100%), have a hover read-out, and are legible on light and dark LuCI themes (axes in
 `currentColor`).
 
-Settings: a `form.Map('linequality')` with every UCI option. `interface` uses
+Settings: a `form.Map('missingtools')` with every UCI option. `interface` uses
 `widgets.NetworkSelect`, `target` is a DynamicList, and the schedule and duration are validated.
 
-All strings go through `_()` in English. The Italian translation is in `po/it/linequality.po`.
+All strings go through `_()` in English. The Italian translation is in `po/it/missingtools.po`.
 
 ## Additions in 0.2
 
@@ -442,7 +445,7 @@ The result row gains `cpu_avg`, `cpu_max`, `core_max`, plus `down_pct` and `up_p
     the outages table.
   - **Speed tests:** add % of plan, CPU avg and peak core.
   - **Daily summary:** add p95, DNS avg/fail %, and err/drop/crc.
-- **New tab "Report"** (`linequality/report`, order 2; settings becomes order 3):
+- **New tab "Report"** (`missingtools/report`, order 2; settings becomes order 3):
   - the 12-month table from `report`;
   - selecting a month shows a detail block written for an ISP complaint: availability,
     outages (count, ≥1 min, longest), speed tests vs plan, latency/loss;
@@ -532,3 +535,93 @@ pppd lines, i.e. the reconnection.
 - **LuCI.** Cause label "System update"; the traceroute summary names its target; the loss detail lists the loss per target; the PPP
   log block shows `detail.evidence` above the pppd lines. The `restored` notification omits
   the "physical link was down as well" sentence for `system_update` too.
+
+## Changes in 0.3.0: Wi-Fi channels
+
+The project was renamed from `linequality` to `missingtools`, and it now also watches the
+Wi-Fi channels. New files: `missingtools/files/wifi.uc` (parsers, occupancy, suggestion,
+history and the collector state machine), `missingtools.migrate`, the LuCI view
+`missingtools/wifi.js` and the chart module `resources/missingtools/chart.js` (moved out of
+`overview.js`).
+
+### Never block on the driver
+
+On the target router the Wi-Fi driver has hung before, and then every `iw` and wireless ubus
+call blocks forever. Rules:
+
+- No synchronous `iw`, `iwinfo` or `network.wireless` call anywhere, in the daemon or in LuCI.
+- `iw` runs through `uloop.process` (`/bin/sh -c 'umask 077; exec iw ... >file 2>&1'`), one
+  process at a time, with a watchdog (15 s, 30 s for a scan) that sends SIGKILL.
+- After a timeout the queued jobs are dropped and nothing starts for 60 s, doubling up to 1 h;
+  a run that finishes resets it. A process in uninterruptible sleep cannot be killed: nothing
+  new starts until its exit callback has fired. (A daemon restart forgets this, so each
+  restart can add one stuck process.)
+- Without `iw`, or without AP interfaces (rechecked every 10 min), the feature reports itself
+  unavailable.
+
+### Passive collection (every 60 s)
+
+`iw dev` (AP interfaces, channel, width, center1), then `iw dev <if> survey dump` on one
+interface per wiphy, and `iw phy` once an hour. One wiphy may hold several radios (5 and
+6 GHz on the Omnia NG), and then every interface returns the same dump with several
+`[in use]` entries: everything is keyed by band (2.4: below 3000 MHz, 5: below 5925, 6),
+and the entry is picked by the frequency of the radio. A second radio on the same band is
+ignored.
+
+Occupancy is the difference of the counters between two dumps: busy, transmit and receive
+time over active time, `other` = busy - tx - rx (at least 0). No sample when the frequency
+changed, a counter went backwards, no active time passed or the previous dump is more than
+3 min old. The 2.4 GHz driver of the Omnia NG always reports 0 active time: `occupancy` is
+then false. Counters cover the primary 20 MHz channel only.
+
+History rows are `{ t, b: { "<band>": [n, busy, tx, rx, busy_max, noise_sum, noise_n,
+channel] } }` (sums, so rows merge without weighting): 5-minute rows for 48 h in RAM (saved in
+`state.json` as `wifi`), hour rows in `wifi-hours-YYYY-MM.jsonl`, one line per finished hour,
+with the retention of `hourly_retention_days`.
+
+### Scan and suggestion
+
+Only on request: `iw dev <if> scan freq <enabled channels of the band> ap-force`, at most one
+per 60 s, not during a speed test; then one survey dump, whose counters of the other
+channels (at least 50 ms) give a busy % hint. The result stays in RAM.
+
+The parser takes the occupied range from EHT operation, else HE 6 GHz operation, else VHT,
+else the HT secondary channel; a range that does not contain the primary channel is replaced
+by 20 MHz around it. SSIDs are decoded to UTF-8 when valid and are untrusted text. Networks
+whose BSSID is one of our interfaces are flagged `own` and do not count as interference.
+
+Candidates have the current width: 1, 6, 11 at 20 MHz on 2.4 GHz; the standard blocks on
+5 GHz; aligned blocks holding a PSC on 6 GHz (both sets of 320 MHz). A block with a disabled
+channel is dropped. Score = sum over overlapping foreign networks of received power in mW
+times the share of the network's bandwidth inside the block, in dBm (null: nothing there,
+compared as -120). `suggested` is set only when a candidate is at least 6 dB better than the
+current channel; a candidate without radar detection within 3 dB of the best wins. Nothing
+changes the channel.
+
+### ubus API
+
+- `wifi_status {}` -> `{ available, reason: null|"disabled"|"no_iw"|"no_ap"|"timeout"|
+  "starting"|"error", retry_in, scanning: band|null, scan_in, bands: { "<band>": { channel,
+  freq, width, lo, hi, interfaces, occupancy: bool|null, noise, live: { t, busy, tx, rx,
+  other }|null, scan: { running, t, error } } } }`
+- `wifi_series { range }` -> `{ range, step, bands: { "<band>": [ { t, busy, tx, rx,
+  busy_max, noise, channel } ] } }`; steps as in `series`, at least 300 s.
+- `wifi_scan { band }` -> `{ started: true }` or `{ error: "invalid"|"unavailable"|"backoff"|
+  "no_interface"|"busy"|"speedtest"|"rate_limited", retry_in }`
+- `wifi_scan_result { band }` -> `{ band, t }` (`t` null: none yet), with `error`
+  (`"timeout"|"failed"|"no_channels"`, `message`) or `channel, width, networks, hints,
+  candidates, current, suggested`.
+
+ACL: `wifi_scan` needs write access, the other three read access.
+UCI: `wifi_enabled` (default `1`, also when missing).
+
+### Migration from linequality
+
+`missingtools.migrate` is installed as `/etc/uci-defaults/90-missingtools-migrate`, and
+`install.sh` runs it before starting the service. It stops the old service, rewrites
+`/etc/config/linequality` as `missingtools` (all options and list order; `data_dir`
+`/etc/linequality` becomes `/etc/missingtools`), unless `/etc/config/missingtools` differs from
+`/usr/share/missingtools/missingtools.default`; copies the history files that the destination
+does not have; moves the old config to `/etc/missingtools/linequality.config.bak` (mode 600).
+`/etc/linequality` is left alone. When only that directory is left (packages removed
+first), the history is copied once. On failure the old config stays and the exit code is 1.
