@@ -1207,7 +1207,7 @@ msgid "Rest of the busy time"
 msgstr ""
 
 #: view/missingtools/wifi.js:454
-msgid "Share of time over the last minute, measured on the primary 20 MHz channel only."
+msgid "Share of time over %d s, measured on the primary 20 MHz channel only."
 msgstr ""
 
 #: view/missingtools/wifi.js:463

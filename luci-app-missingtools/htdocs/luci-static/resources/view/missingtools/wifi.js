@@ -451,7 +451,7 @@ return view.extend({
 				kv(_('Transmitted'), pct(live.tx)),
 				kv(_('Received'), pct(live.rx)),
 				kv(_('Rest of the busy time'), pct(live.other)),
-				E('div', { 'class': 'lq-hint' }, _('Share of time over the last minute, measured on the primary 20 MHz channel only.'))
+				E('div', { 'class': 'lq-hint' }, _('Share of time over %d s, measured on the primary 20 MHz channel only.').format(Math.round(live.secs || 60)))
 			];
 
 		var running = !!scan.running, btn = E('button', {

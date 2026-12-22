@@ -2394,6 +2394,15 @@ function selftest_wifi(check) {
 	check('occupancy frequency change / no time', wifi.occupancy(c(5500, 1, 1, 1, 1), c(5520, 2000, 50, 20, 9)) == null
 	      && wifi.occupancy(c(5500, 1000, 1, 1, 1), c(5500, 1000, 1, 1, 1)) == null && wifi.occupancy(null, c(5500, 1, 1, 1, 1)) == null);
 	check('occupancy 2.4 GHz zeros', wifi.occupancy(c(2437, 0, 0, 0, 0), c(2437, 0, 0, 0, 0)) == null);
+	o = wifi.survey_occupancy(c(5500, 1000, 100, 10, 5), c(5500, 61000, 30100, 12010, 6005), 60);
+	check('survey growing counters', o.busy == 50 && o.secs == 60);
+	o = wifi.survey_occupancy(c(2437, 999, 182, 29, 19), c(2437, 4000, 1000, 200, 100), 60);
+	check('survey short windows: own sample', o.busy == 25 && o.tx == 5 && o.rx == 2.5 && o.secs == 4);
+	o = wifi.survey_occupancy(c(2437, 5997, 1336, 275, 103), c(2437, 1000, 200, 40, 20), 60);
+	check('survey window restarted', o.busy == 20);
+	check('survey too little or impossible', wifi.survey_occupancy(c(2437, 999, 1, 1, 1), c(2437, 100, 50, 1, 1), 60) == null
+	      && wifi.survey_occupancy(c(5500, 90000, 1, 1, 1), c(5500, 80000, 50, 1, 1), 60) == null
+	      && wifi.survey_occupancy(c(2437, 0, 0, 0, 0), c(2437, 0, 0, 0, 0), 60) == null);
 	o = wifi.occupancy(c(5500, 0, 0, 0, 0), c(5500, 100, 150, 90, 90));
 	check('occupancy clamped', o.busy == 100 && o.other == 0);
 	o = wifi.occupancy(c(5500, 0, 0, null, null), c(5500, 100, 50, null, null));

@@ -571,7 +571,10 @@ ignored.
 Occupancy is the difference of the counters between two dumps: busy, transmit and receive
 time over active time, `other` = busy - tx - rx (at least 0). No sample when the frequency
 changed, a counter went backwards, no active time passed or the previous dump is more than
-3 min old. The 2.4 GHz driver of the Omnia NG always reports 0 active time: `occupancy` is
+3 min old. The 2.4 GHz driver of the Omnia NG (ath11k) reports short
+windows that restart every few seconds, sometimes 0: when the difference does not cover at
+least half of the elapsed time, the counters are taken as a sample of their own
+(`survey_occupancy()`, `secs` tells how long it is). With 0 active time ever, `occupancy` is
 then false. Counters cover the primary 20 MHz channel only.
 
 History rows are `{ t, b: { "<band>": [n, busy, tx, rx, busy_max, noise_sum, noise_n,

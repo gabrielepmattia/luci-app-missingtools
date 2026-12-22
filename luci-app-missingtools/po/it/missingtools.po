@@ -1211,8 +1211,8 @@ msgid "Rest of the busy time"
 msgstr "Resto del tempo occupato"
 
 #: view/missingtools/wifi.js:454
-msgid "Share of time over the last minute, measured on the primary 20 MHz channel only."
-msgstr "Quota di tempo nell'ultimo minuto, misurata solo sul canale primario da 20 MHz."
+msgid "Share of time over %d s, measured on the primary 20 MHz channel only."
+msgstr "Quota di tempo su %d s, misurata solo sul canale primario da 20 MHz."
 
 #: view/missingtools/wifi.js:463
 msgid "Scanning…"

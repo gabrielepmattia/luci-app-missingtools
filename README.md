@@ -44,7 +44,7 @@ often the line dropped and for how long.
 - **Occupancy** of each channel in use (2.4, 5, 6 GHz): busy, transmitted and
   received share of time, updated every minute, with history. The counters cover
   only the primary 20 MHz channel, and "received" includes the frames of your own
-  clients. Some drivers (seen on 2.4 GHz) do not count: the band then shows no
+  clients. Some drivers do not count: the band then shows no
   occupancy instead of 0 %.
 - **Scan of the neighbours**, only when you press the button: a diagram of which
   networks overlap which channels, their signal and utilisation, and a

@@ -17,6 +17,7 @@ const NO_AP_RETRY = 600;       // s before looking for AP interfaces again
 const PHY_MAX_AGE = 3600;
 const LIVE_MAX_AGE = 180;
 const HINT_MIN_ACTIVE = 50;    // ms of counters for a busy % hint of a channel not in use
+const WINDOW_MIN = 500;        // ms of counters for a sample of their own (survey_occupancy)
 const SUGGEST_DB = 6;          // a channel must be this much better than the current one
 const DFS_DB = 3;              // a channel without radar detection within this of the best wins
 const NO_SIGNAL = -120;        // dBm standing for "nobody there" in comparisons
@@ -305,8 +306,27 @@ export function occupancy(prev, cur) {
 	}
 	if (out.busy == null)
 		return null;
+	out.secs = rnd(active / 1000.0, 10);
 	out.other = (out.tx == null || out.rx == null) ? null : rnd(max(0.0, out.busy - out.tx - out.rx), 10);
 	return out;
+};
+
+// Occupancy between two surveys taken `elapsed` s apart. Counters normally grow for as long
+// as the radio is on, so their difference covers about the elapsed time. Some drivers
+// (ath11k on 2.4 GHz) report short windows that restart every few seconds instead: there a
+// difference is meaningless, but the counters are a sample of their own.
+export function survey_occupancy(prev, cur, elapsed) {
+	if (!prev || !cur || prev.freq != cur.freq || cur.active == null || cur.busy == null)
+		return null;
+	let ms = elapsed * 1000;
+	if (prev.active != null && cur.active - prev.active >= ms / 2) {
+		let o = occupancy(prev, cur);
+		if (o)
+			return o;
+	}
+	if (cur.active < WINDOW_MIN || cur.active > ms)
+		return null;
+	return occupancy({ freq: cur.freq, active: 0, busy: 0, tx: 0, rx: 0 }, cur);
 };
 
 // Busy % of the channels not in use that a scan has just listened to: { "<freq>": pct }.
@@ -618,11 +638,12 @@ export function monitor(hooks) {
 			if (!cur)
 				continue;
 			noise[band] = cur.noise;
-			// some drivers (2.4 GHz here) never count the active time
-			supported[band] = cur.active > 0;
+			// some drivers never count the active time, or only now and then
+			supported[band] = supported[band] || cur.active > 0;
 			// after a long silence the difference would be an average of the whole gap
 			let last = prev[band];
-			let occ = last && hooks.now() - last.at <= LIVE_MAX_AGE ? occupancy(last, cur) : null;
+			let gap = last ? hooks.now() - last.at : 0;
+			let occ = last && gap <= LIVE_MAX_AGE ? survey_occupancy(last, cur, gap) : null;
 			prev[band] = { ...cur, at: hooks.now() };
 			live[band] = occ ? { t: hooks.clock(), ...occ } : null;
 			hooks.sample(hooks.clock(), band, { ...(occ ?? {}), noise: cur.noise, channel: r.channel });
